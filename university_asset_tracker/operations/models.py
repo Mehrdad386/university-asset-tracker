@@ -143,3 +143,41 @@ class AssetRequest(models.Model):
     def __str__(self):
         return f"{self.get_kind_display()} - {self.requester}"
 
+
+
+class AssetHistory(models.Model):
+    class Action(models.TextChoices):
+        CREATED = "created", "ثبت دارایی"
+        ASSIGNED = "assigned", "تحویل"
+        RETURNED = "returned", "بازگشت"
+        MOVED = "moved", "جابه‌جایی"
+        REPAIR_STARTED = "repair_started", "ارسال به تعمیر"
+        REPAIR_FINISHED = "repair_finished", "پایان تعمیر"
+        RETIRED = "retired", "از رده خارج"
+
+    asset = models.ForeignKey(
+        Asset, verbose_name="دارایی", on_delete=models.CASCADE, related_name="history"
+    )
+    action = models.CharField("رویداد", max_length=20, choices=Action.choices)
+    from_status = models.CharField("وضعیت قبل", max_length=10, choices=Asset.Status.choices, blank=True)
+    to_status = models.CharField("وضعیت بعد", max_length=10, choices=Asset.Status.choices)
+    from_location = models.ForeignKey(
+        Location, verbose_name="از مکان", on_delete=models.PROTECT,
+        null=True, blank=True, related_name="+",
+    )
+    to_location = models.ForeignKey(
+        Location, verbose_name="به مکان", on_delete=models.PROTECT, related_name="+"
+    )
+    performed_by = models.ForeignKey(
+        USER, verbose_name="انجام‌دهنده", on_delete=models.PROTECT, related_name="+"
+    )
+    note = models.CharField("توضیح", max_length=255, blank=True)
+    created_at = models.DateTimeField("زمان", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "سابقه"
+        verbose_name_plural = "تاریخچه دارایی‌ها"
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.asset} - {self.get_action_display()}"
