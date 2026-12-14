@@ -83,3 +83,63 @@ class Repair(models.Model):
 
     def __str__(self):
         return f"تعمیر {self.asset}"
+    
+    
+class AssetRequest(models.Model):
+    class Kind(models.TextChoices):
+        BORROW = "borrow", "درخواست تحویل"
+        RETURN = "return", "درخواست بازگرداندن"
+        DAMAGE = "damage", "اعلام خرابی"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "در انتظار بررسی"
+        APPROVED = "approved", "تأیید شده"
+        REJECTED = "rejected", "رد شده"
+
+    requester = models.ForeignKey(
+        USER, verbose_name="درخواست‌دهنده", on_delete=models.PROTECT, related_name="requests"
+    )
+    kind = models.CharField("نوع درخواست", max_length=10, choices=Kind.choices)
+    asset = models.ForeignKey(
+        Asset, verbose_name="دارایی", on_delete=models.PROTECT,
+        null=True, blank=True, related_name="requests",
+    )
+    category = models.ForeignKey(
+        Category, verbose_name="دسته مورد نیاز", on_delete=models.PROTECT,
+        null=True, blank=True, related_name="requests",
+    )
+    description = models.TextField("توضیحات", blank=True)
+    status = models.CharField(
+        "وضعیت", max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    response = models.TextField("پاسخ مسئول", blank=True)
+    reviewed_by = models.ForeignKey(
+        USER, verbose_name="بررسی‌کننده", on_delete=models.PROTECT,
+        null=True, blank=True, related_name="reviewed_requests",
+    )
+    reviewed_at = models.DateTimeField("زمان بررسی", null=True, blank=True)
+    created_at = models.DateTimeField("زمان ثبت", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "درخواست"
+        verbose_name_plural = "درخواست‌ها"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(asset__isnull=False) | Q(kind="borrow", category__isnull=False),
+                name="request_has_a_target",
+                violation_error_message="دارایی (یا برای درخواست تحویل، دسته) را مشخص کنید.",
+            ),
+        ]
+
+    def clean(self):
+        if self.kind in (self.Kind.RETURN, self.Kind.DAMAGE) and self.asset_id and self.requester_id:
+            holds_it = Assignment.objects.filter(
+                asset_id=self.asset_id, user_id=self.requester_id, returned_at__isnull=True
+            ).exists()
+            if not holds_it:
+                raise ValidationError("این دارایی در حال حاضر تحویل این کاربر نیست.")
+
+    def __str__(self):
+        return f"{self.get_kind_display()} - {self.requester}"
+
