@@ -18,3 +18,16 @@ class Category(models.Model):
 
     def __str__(self):
         return self.name
+    
+    
+class Brand(models.Model):
+    name = models.CharField("نام برند", max_length=100, unique=True)
+
+    class Meta:
+        verbose_name = "برند"
+        verbose_name_plural = "برندها"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+    
