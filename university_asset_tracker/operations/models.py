@@ -54,3 +54,32 @@ class Assignment(models.Model):
     def __str__(self):
         return f"{self.asset} ← {self.user or self.department}"
 
+
+
+class Repair(models.Model):
+    asset = models.ForeignKey(
+        Asset, verbose_name="دارایی", on_delete=models.PROTECT, related_name="repairs"
+    )
+    description = models.TextField("شرح خرابی")
+    repair_shop = models.CharField("تعمیرکار / تعمیرگاه", max_length=150, blank=True)
+    cost = models.DecimalField("هزینه (ریال)", max_digits=14, decimal_places=0, null=True, blank=True)
+    started_at = models.DateTimeField("شروع تعمیر", default=timezone.now)
+    finished_at = models.DateTimeField("پایان تعمیر", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "تعمیر"
+        verbose_name_plural = "تعمیرات"
+        ordering = ["-started_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["asset"], condition=Q(finished_at__isnull=True),
+                name="one_open_repair_per_asset",
+                violation_error_message="برای این دارایی یک تعمیر باز وجود دارد.",
+            ),
+            models.CheckConstraint(
+                condition=Q(cost__isnull=True) | Q(cost__gte=0), name="repair_cost_not_negative"
+            ),
+        ]
+
+    def __str__(self):
+        return f"تعمیر {self.asset}"
